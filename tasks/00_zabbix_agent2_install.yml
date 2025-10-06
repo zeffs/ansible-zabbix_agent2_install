@@ -1,63 +1,54 @@
----
-- name: Deploy Zabbix Agent2 from local .deb package
-  hosts: all
-  become: true
+- name: Copy Zabbix release package
+  copy:
+    src: "/home/zeffs/ansible-lab/roles/zabbixagent2/zabbix-release_latest_7.4+ubuntu24.04_all.deb"
+    dest: "/tmp/zabbix-release_latest_7.4+ubuntu24.04_all.deb"
+    mode: '0644'
 
-  tasks:
+- name: Install Zabbix release package (adds repo)
+  apt:
+    deb: "/tmp/zabbix-release_latest_7.4+ubuntu24.04_all.deb"
+    state: present
+  register: zabbix_repo_install
 
-    - name: Copy Zabbix agent2 .deb package to remote host
-      copy:
-        src: "./{{ zabbix_agent_deb }}"
-        dest: "/tmp/{{ zabbix_agent_deb }}"
-        mode: '0644'
+- name: Update apt cache
+  apt:
+    update_cache: true
+  when: zabbix_repo_install is changed
 
-    - name: Install Zabbix agent2 from .deb package
-      apt:
-        deb: "/tmp/{{ zabbix_agent_deb }}"
-        state: present
-      register: zabbix_install
+- name: Install Zabbix agent2
+  apt:
+    name: zabbix-agent2
+    state: present
+    update_cache: true
 
-    - name: Ensure Zabbix config directory exists
-      file:
-        path: /etc/zabbix
-        state: directory
-        owner: root
-        group: root
-        mode: '0755'
+- name: Ensure Zabbix config directory exists
+  file:
+    path: /etc/zabbix
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
 
-    - name: Check if existing Zabbix agent2 config exists
-      stat:
-        path: "{{ zabbix_agent_conf }}"
-      register: zabbix_conf_stat
+- name: Deploy Zabbix agent2 configuration
+  template:
+    src: zabbix_agent2.conf.j2
+    dest: /etc/zabbix/zabbix_agent2.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart zabbix agent2
 
-    - name: Backup existing config if present
-      copy:
-        src: "{{ zabbix_agent_conf }}"
-        dest: "{{ zabbix_agent_conf }}.bak_{{ ansible_date_time.iso8601 }}"
-        remote_src: true
-      when: zabbix_conf_stat.stat.exists
-      ignore_errors: true
+- name: Deploy PSK file
+  copy:
+    dest: /etc/zabbix/zabbix_agent2.psk
+    content: "{{ zabbix_tls_psk }}"
+    owner: zabbix
+    group: zabbix
+    mode: '0400'
+  notify: restart zabbix agent2
 
-    - name: Deploy Zabbix agent2 configuration if absent or template changed
-      template:
-        src: zabbix_agent2.conf.j2
-        dest: "{{ zabbix_agent_conf }}"
-        owner: root
-        group: root
-        mode: '0644'
-      notify: restart zabbix agent2
-
-    - name: Deploy PSK file
-      copy:
-        dest: "{{ zabbix_agent_psk }}"
-        content: "{{ zabbix_tls_psk }}"
-        owner: zabbix
-        group: zabbix
-        mode: '0400'
-      notify: restart zabbix agent2
-
-    - name: Ensure Zabbix agent2 service is enabled and running
-      service:
-        name: zabbix-agent2
-        state: started
-        enabled: true
+- name: Ensure Zabbix agent2 service is enabled and running
+  service:
+    name: zabbix-agent2
+    state: started
+    enabled: true

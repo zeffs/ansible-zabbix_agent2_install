@@ -1,7 +1,8 @@
-zabbix_agent_deb: "zabbix-agent2_7.4.3-1+ubuntu24.04_amd64.deb"
+zabbix_agent_deb: "zabbix-release_latest_7.4+ubuntu24.04_all.deb"
 zabbix_server: "ZABBIX_SERVER"
 zabbix_agent_hostname: "{{ inventory_hostname }}"
 zabbix_agent_conf: "/etc/zabbix/zabbix_agent2.conf"
+zabbix_agent_psk: "{{ inventory_hostname }}"
 
 # TLS (data in transit protection)
 zabbix_tls_identity: "{{ inventory_hostname }}"
